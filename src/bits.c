@@ -4095,6 +4095,8 @@ bit_upconvert_CMC (Bit_Chain *dat, Dwg_Color *restrict color)
             color->method = 0xc0;
           else if (color->index == 0)
             color->method = 0xc1;
+          else if (color->index == 257) // none
+            color->method = 0xc8;
         }
       if (color->method == 0xc2 && color->rgb >> 24 == 0xc2)
         return; // has its rgb already
