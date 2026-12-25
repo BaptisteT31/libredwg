@@ -1775,7 +1775,6 @@ static int
 dxfb_3dsolid (Bit_Chain *restrict dat, const Dwg_Object *restrict obj,
               Dwg_Entity_3DSOLID *restrict _obj)
 {
-  BITCODE_BL i;
   int error = 0;
 
   if (dwg_obj_get_sab (obj, NULL, NULL))
@@ -1801,13 +1800,11 @@ dxfb_3dsolid (Bit_Chain *restrict dat, const Dwg_Object *restrict obj,
       FIELD_BS (version, 70);
       if (FIELD_VALUE (version) == 1)
         {
-          for (i = 0; i < FIELD_VALUE (num_blocks); i++)
+          char *sat = dxf_sat_blocks (_obj);
+          if (sat)
             {
-              char *s = FIELD_VALUE (encr_sat_data[i]);
-              // the block is a string, an imported size may be larger
-              int len = s && _obj->block_size
-                            ? (int)strnlen (s, FIELD_VALUE (block_size[i]))
-                            : 0;
+              char *s = sat;
+              int len = (int)strlen (s);
               while (len > 0)
                 {
                   char *n = strchr (s, '\n');
@@ -1831,6 +1828,7 @@ dxfb_3dsolid (Bit_Chain *restrict dat, const Dwg_Object *restrict obj,
                       s++;
                     }
                 }
+              free (sat);
             }
           // LOG_TRACE("acis_data [1]:\n%s\n", FIELD_VALUE (acis_data));
         }

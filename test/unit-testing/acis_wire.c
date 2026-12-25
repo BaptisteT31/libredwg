@@ -582,8 +582,15 @@ main (int argc, char *argv[])
   {
     const char *dxf = "acis_wire.dxf";
     Dwg_Data dwg2;
-    int found = 0;
+    int found = 0, blocks = 0;
+    double x[20];
+    char *sat;
     dwg_add_SPHERE (hdr, &o, NULL, 5.0);
+    // a SAT with more than one block of 4096 bytes
+    for (int i = 0; i < 20; i++)
+      x[i] = 2.0 * i + 1.0;
+    sat = plate_sat (40.0, 2.0, 20, x, 0.5);
+    s = sat ? dwg_add_3DSOLID (hdr, sat) : NULL;
     memset (&dwg2, 0, sizeof (dwg2));
     if (dxf_write_file (dxf, dwg, 0) == 0
         && dxf_read_file (dxf, &dwg2) < DWG_ERR_CRITICAL)
@@ -595,15 +602,22 @@ main (int argc, char *argv[])
                   = dwg2.object[i].tio.entity->tio._3DSOLID;
               if (t->num_wires == 7 && count_type (t, 2) == 3)
                 found++;
+              if (sat && t->acis_data && !strcmp ((char *)t->acis_data, sat))
+                blocks++;
             }
         if (found)
           ok ("DXF import: %d spheres with 7 wires", found);
         else
           fail ("DXF import: no sphere with 7 wires");
+        if (s && s->num_blocks == 2 && blocks == 1)
+          ok ("DXF import: SAT with 2 blocks");
+        else
+          fail ("DXF import: SAT with %u blocks", s ? s->num_blocks : 0);
         dwg_free (&dwg2);
       }
     else
       fail ("DXF write/read");
+    free (sat);
     unlink (dxf);
   }
   dwg_free (dwg);

@@ -2474,12 +2474,45 @@ dxf_check_history_id (Bit_Chain *restrict dat, const Dwg_Object *restrict obj,
     }
 }
 
+/* The SAT is split into blocks of 4096 bytes, anywhere in a line. Returns
+   them joined, for the lines of the DXF, or NULL. */
+char *
+dxf_sat_blocks (const Dwg_Entity_3DSOLID *restrict _obj)
+{
+  BITCODE_BL i;
+  size_t len = 0;
+  char *sat = NULL;
+
+  if (!_obj->encr_sat_data || !_obj->block_size)
+    return NULL;
+  for (i = 0; i < _obj->num_blocks; i++)
+    {
+      const char *s = _obj->encr_sat_data[i];
+      // the block is a string, an imported size may be larger
+      const size_t l = s ? strnlen (s, _obj->block_size[i]) : 0;
+      char *joined = (char *)realloc (sat, len + l + 1);
+      if (!joined)
+        {
+          LOG_ERROR ("Out of memory");
+          free (sat);
+          return NULL;
+        }
+      sat = joined;
+      if (l)
+        memcpy (&sat[len], s, l);
+      len += l;
+      sat[len] = '\0';
+    }
+  return sat;
+}
+
 static int
 dxf_3dsolid (Bit_Chain *restrict dat, const Dwg_Object *restrict obj,
              Dwg_Entity_3DSOLID *restrict _obj)
 {
   BITCODE_BL i;
   int error = 0;
+  char *sat;
 
   COMMON_ENTITY_HANDLE_DATA; // dummy
   if (dwg_obj_get_sab (obj, NULL, NULL))
@@ -2529,17 +2562,12 @@ dxf_3dsolid (Bit_Chain *restrict dat, const Dwg_Object *restrict obj,
           _obj->version = 1; // conversion complete
         }
       FIELD_BS (version, 70); // always 1
-      for (i = 0; i < FIELD_VALUE (num_blocks); i++)
+      if ((sat = dxf_sat_blocks (_obj)))
         {
-          char *s = FIELD_VALUE (encr_sat_data[i]);
+          char *s = sat;
           // FIXME
           // only DXF 1, always keep len <255
-          // int len = _obj->_dxf_sab_converted ? FIELD_VALUE (block_size[i]) :
-          // strlen (s);
-          // the block is a string, an imported size may be larger
-          int len = s && _obj->block_size
-                        ? (int)strnlen (s, FIELD_VALUE (block_size[i]))
-                        : 0;
+          int len = (int)strlen (s);
           while (len > 0)
             {
               char *n = strchr (s, '\n');
@@ -2579,6 +2607,7 @@ dxf_3dsolid (Bit_Chain *restrict dat, const Dwg_Object *restrict obj,
                   s++;
                 }
             }
+          free (sat);
         }
     }
   dxf_check_history_id (dat, obj, _obj);
