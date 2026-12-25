@@ -3288,6 +3288,291 @@ dwg_convert_DIMSTYLE_vars (Dwg_Data *restrict dwg,
     }
 }
 
+// The 58 properties of a VISUALSTYLE since r2013 are in the DXF in the order
+// of the DWG. Each is a DXF 90 (BL), 40 (BD), 62 (CMC), 290 (B) or 1 (T),
+// optionally followed by the 176 of its _int field.
+const Dwg_VISUALSTYLE_prop dwg_VISUALSTYLE_props[VISUALSTYLE_NUM_PROPS] = {
+  { "face_lighting_model", 'i', 90 },
+  { "face_lighting_quality", 'i', 90 },
+  { "face_color_mode", 'i', 90 },
+  { "face_modifier", 'i', 90 },
+  { "face_opacity", 'd', 40 },
+  { "face_specular", 'd', 40 },
+  { "face_mono_color", 'c', 62 },
+  { "edge_model", 'i', 90 },
+  { "edge_style", 'i', 90 },
+  { "edge_intersection_color", 'c', 62 },
+  { "edge_obscured_color", 'c', 62 },
+  { "edge_obscured_ltype", 'i', 90 },
+  { "edge_intersection_ltype", 'i', 90 },
+  { "edge_crease_angle", 'd', 40 },
+  { "edge_modifier", 'i', 90 },
+  { "edge_color", 'c', 62 },
+  { "edge_opacity", 'd', 40 },
+  { "edge_width", 'i', 90 },
+  { "edge_overhang", 'i', 90 },
+  { "edge_jitter", 'i', 90 },
+  { "edge_silhouette_color", 'c', 62 },
+  { "edge_silhouette_width", 'i', 90 },
+  { "edge_halo_gap", 'i', 90 },
+  { "edge_isolines", 'i', 90 },
+  { "edge_do_hide_precision", 'i', 290 },
+  { "display_settings", 'i', 90 },
+  { "display_brightness", 'd', 40 },
+  { "display_shadow_type", 'i', 90 },
+  { "b_prop1c", 'i', 290 },
+  { "b_prop1d", 'i', 290 },
+  { "b_prop1e", 'i', 290 },
+  { "b_prop1f", 'i', 290 },
+  { "b_prop20", 'i', 290 },
+  { "b_prop21", 'i', 290 },
+  { "b_prop22", 'i', 290 },
+  { "b_prop23", 'i', 290 },
+  { "b_prop24", 'i', 290 },
+  { "bl_prop25", 'i', 90 },
+  { "bd_prop26", 'd', 40 },
+  { "bd_prop27", 'd', 40 },
+  { "bl_prop28", 'i', 90 },
+  { "c_prop29", 'c', 62 },
+  { "bl_prop2a", 'i', 90 },
+  { "bl_prop2b", 'i', 90 },
+  { "c_prop2c", 'c', 62 },
+  { "b_prop2d", 'i', 290 },
+  { "bl_prop2e", 'i', 90 },
+  { "bl_prop2f", 'i', 90 },
+  { "bl_prop30", 'i', 90 },
+  { "b_prop31", 'i', 290 },
+  { "bl_prop32", 'i', 90 },
+  { "c_prop33", 'c', 62 },
+  { "bd_prop34", 'd', 40 },
+  { "edge_wiggle", 'i', 90 },
+  { "strokes", 't', 1 },
+  { "b_prop37", 'i', 290 },
+  { "bd_prop38", 'd', 40 },
+  { "bd_prop39", 'd', 40 },
+};
+
+/* The property number of a RTVSPost2010Prop<N>, RTVSPost2010PropOp<N> or
+   RTVSPropertyOp<N> key, or -1. The kind is 'o' for the Op, the _int field,
+   'i' for a ColorIndex, 'r' for a ColorRGB, else 'v'. */
+static int
+visualstyle_xrecord_key (const Dwg_Resbuf *restrict rb, char *restrict kind)
+{
+  char key[40], suffix[12] = "";
+  unsigned n = VISUALSTYLE_NUM_PROPS;
+  size_t i;
+  if (rb->type != 102 || !rb->value.str.u.data)
+    return -1;
+  for (i = 0; i < sizeof (key) - 1 && i < rb->value.str.size; i++)
+    {
+      const unsigned c = rb->value.str.is_tu
+                             ? rb->value.str.u.wdata[i]
+                             : (unsigned char)rb->value.str.u.data[i];
+      if (!c || c > 0x7f)
+        break;
+      key[i] = (char)c;
+    }
+  key[i] = '\0';
+  if (sscanf (key, "RTVSPost2010PropOp%3u", &n) == 1
+      || sscanf (key, "RTVSPropertyOp%3u", &n) == 1)
+    *kind = 'o';
+  else if (sscanf (key, "RTVSPost2010Prop%3u%11s", &n, suffix) >= 1)
+    *kind = strEQc (suffix, "ColorIndex") ? 'i'
+            : strEQc (suffix, "ColorRGB") ? 'r'
+                                          : 'v';
+  return n < VISUALSTYLE_NUM_PROPS ? (int)n : -1;
+}
+
+/* The XRECORD with the properties, which AutoCAD adds to a VISUALSTYLE when
+   saving to a version without them. */
+Dwg_Object *
+dwg_VISUALSTYLE_xrecord (Dwg_Data *restrict dwg,
+                         const Dwg_Object *restrict obj)
+{
+  const BITCODE_H xdic = obj->tio.object->xdicobjhandle;
+  const BITCODE_H ref
+      = xdic && xdic->absolute_ref
+            ? dwg_find_dicthandle (dwg, xdic, "ACAD_XREC_ROUNDTRIP")
+            : NULL;
+  Dwg_Object *xrec
+      = ref ? dwg_resolve_handle_silent (dwg, ref->absolute_ref) : NULL;
+  char kind;
+  if (!xrec || xrec->fixedtype != DWG_TYPE_XRECORD || !xrec->tio.object
+      || !xrec->tio.object->tio.XRECORD
+      || !xrec->tio.object->tio.XRECORD->xdata
+      || visualstyle_xrecord_key (xrec->tio.object->tio.XRECORD->xdata, &kind)
+             < 0)
+    return NULL;
+  return xrec;
+}
+
+// ByLayer, ByBlock, none or an ACI, without rgb
+static void
+visualstyle_set_aci (Dwg_Color *restrict color, const int index)
+{
+  if (index < 0 || index > 257)
+    return;
+  color->index = index;
+  color->method = index == 256   ? 0xc0
+                  : index == 0   ? 0xc1
+                  : index == 257 ? 0xc8
+                                 : 0xc3;
+  color->rgb = (BITCODE_BL)color->method << 24;
+  if (color->method == 0xc3)
+    color->rgb |= index;
+}
+
+static void
+visualstyle_set_rgb (Dwg_Color *restrict color, const BITCODE_BL rgb)
+{
+  if (rgb > 0xffffff) // 0xff000000 without rgb
+    return;
+  color->method = 0xc2;
+  color->rgb = 0xc2000000 | rgb;
+}
+
+static void
+visualstyle_set_int (Dwg_Object_VISUALSTYLE *restrict _obj, const int n,
+                     BITCODE_BS value)
+{
+  char name[40];
+  snprintf (name, sizeof (name), "%s_int", dwg_VISUALSTYLE_props[n].name);
+  dwg_dynapi_entity_set_value (_obj, "VISUALSTYLE", name, &value, 0);
+}
+
+static void
+visualstyle_set_color (Dwg_Object_VISUALSTYLE *restrict _obj, const int n,
+                       const char kind, const BITCODE_BL value)
+{
+  const char *name = dwg_VISUALSTYLE_props[n].name;
+  Dwg_Color color;
+  dwg_dynapi_entity_value (_obj, "VISUALSTYLE", name, &color, NULL);
+  if (kind == 'i')
+    visualstyle_set_aci (&color, (int)value);
+  else
+    visualstyle_set_rgb (&color, value);
+  dwg_dynapi_entity_set_value (_obj, "VISUALSTYLE", name, &color, 0);
+}
+
+/* The properties 28-57 of AutoCAD, and the _int fields from first on */
+void
+dwg_VISUALSTYLE_defaults (Dwg_Object_VISUALSTYLE *restrict _obj,
+                          const int first)
+{
+  const bool is_2dwireframe = _obj->style_type == 4;
+  _obj->b_prop1c = is_2dwireframe;
+  _obj->b_prop1d = 1;
+  _obj->b_prop1e = !is_2dwireframe;
+  _obj->bl_prop25 = _obj->bl_prop2a = _obj->bl_prop2e = _obj->bl_prop2f
+      = _obj->bl_prop30 = _obj->bl_prop32 = 50;
+  _obj->bd_prop27 = _obj->bd_prop34 = _obj->bd_prop38 = _obj->bd_prop39 = 1.0;
+  visualstyle_set_aci (&_obj->c_prop29, 18);
+  visualstyle_set_rgb (&_obj->c_prop29, 0);
+  _obj->bl_prop2b = 3;
+  visualstyle_set_aci (&_obj->c_prop2c, 5);
+  visualstyle_set_rgb (&_obj->c_prop2c, 0xff);
+  visualstyle_set_aci (&_obj->c_prop33, 256);
+  _obj->edge_wiggle = 2;
+  if (!_obj->strokes)
+    _obj->strokes = bit_utf8_to_T ("strokes_ogs.tif");
+  // all but the unused 51 and 52
+  for (int n = first; n < VISUALSTYLE_NUM_PROPS; n++)
+    visualstyle_set_int (_obj, n, n != 51 && n != 52);
+  _obj->num_props = VISUALSTYLE_NUM_PROPS;
+}
+
+/* GH #1753: A VISUALSTYLE has the _int fields since r2010, and the properties
+   28-57 since r2013. Set them when upgrading, from the XRECORD of AutoCAD, or
+   to its defaults. A second writer finds num_props already set. */
+void
+dwg_upgrade_VISUALSTYLE_props (Dwg_Data *restrict dwg,
+                               const Dwg_Version_Type from_version,
+                               const Dwg_Version_Type version)
+{
+  const int first = from_version >= R_2010b ? 28 : 0;
+  const bool up2013 = version >= R_2013b && from_version < R_2013b;
+  if (!up2013 && (version < R_2010b || first))
+    return;
+  for (BITCODE_BL i = 0; i < dwg->num_objects; i++)
+    {
+      Dwg_Object *obj = &dwg->object[i];
+      Dwg_Object_VISUALSTYLE *_obj;
+      const Dwg_Object *xrec;
+      const Dwg_Resbuf *rb;
+      if (obj->fixedtype != DWG_TYPE_VISUALSTYLE || !obj->tio.object
+          || !(_obj = obj->tio.object->tio.VISUALSTYLE) || _obj->num_props)
+        continue;
+      if (up2013)
+        {
+          dwg_VISUALSTYLE_defaults (_obj, first);
+          _obj->ext_lighting_model = 0; // as the new version
+        }
+      else
+        for (int n = 0; n < 28; n++)
+          visualstyle_set_int (_obj, n, 1);
+      xrec = dwg_VISUALSTYLE_xrecord (dwg, obj);
+      if (!xrec)
+        continue;
+      LOG_TRACE ("Upgrade VISUALSTYLE " FORMAT_HV
+                 " from ACAD_XREC_ROUNDTRIP\n",
+                 obj->handle.value);
+      for (rb = xrec->tio.object->tio.XRECORD->xdata; rb && rb->nextrb;
+           rb = rb->nextrb)
+        {
+          const Dwg_Resbuf *v = rb->nextrb;
+          char kind = 0;
+          const int n = visualstyle_xrecord_key (rb, &kind);
+          const char *name;
+          char type;
+          if (n < first)
+            continue;
+          name = dwg_VISUALSTYLE_props[n].name;
+          type = dwg_VISUALSTYLE_props[n].type;
+          if (kind == 'o')
+            {
+              if (v->type == 70)
+                visualstyle_set_int (_obj, n, (BITCODE_BS)v->value.i16);
+            }
+          else if (n < 28 || !up2013)
+            continue;
+          else if (type == 'c')
+            {
+              if (kind != 'v' && v->type == 90)
+                visualstyle_set_color (_obj, n, kind,
+                                       (BITCODE_BL)v->value.i32);
+            }
+          else if (type == 'd' && v->type == 140)
+            dwg_dynapi_entity_set_value (_obj, "VISUALSTYLE", name,
+                                         &v->value.dbl, 0);
+          else if (type == 'i' && v->type == 90
+                   && dwg_VISUALSTYLE_props[n].dxf == 90)
+            {
+              const BITCODE_BL bl = (BITCODE_BL)v->value.i32;
+              dwg_dynapi_entity_set_value (_obj, "VISUALSTYLE", name, &bl, 0);
+            }
+          else if (type == 'i' && v->type == 280
+                   && dwg_VISUALSTYLE_props[n].dxf == 290)
+            {
+              const BITCODE_B b = v->value.i8 ? 1 : 0;
+              dwg_dynapi_entity_set_value (_obj, "VISUALSTYLE", name, &b, 0);
+            }
+          else if (type == 't' && v->type == 1 && v->value.str.u.data)
+            {
+              BITCODE_T s = v->value.str.is_tu
+                                ? bit_TU_to_T (v->value.str.u.wdata)
+                                : bit_TF_to_T ((BITCODE_TF)v->value.str.u.data,
+                                               v->value.str.size,
+                                               v->value.str.codepage);
+              if (s)
+                {
+                  free (_obj->strokes);
+                  _obj->strokes = s;
+                }
+            }
+        }
+    }
+}
+
 // up or downconvert from/to 256/512 bytes
 void
 dwg_convert_LTYPE_strings_area (const Dwg_Data *restrict dwg,

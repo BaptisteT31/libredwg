@@ -972,7 +972,8 @@ dxfb_convert_TU (const Bit_Chain *restrict dat, const BITCODE_TU wstr)
 
 #define _XDICOBJHANDLE(code)                                                  \
   if (dat->version >= R_13b1 && obj->tio.object->xdicobjhandle                \
-      && obj->tio.object->xdicobjhandle->absolute_ref)                        \
+      && obj->tio.object->xdicobjhandle->absolute_ref                         \
+      && !dxf_skipped (obj->tio.object->xdicobjhandle->absolute_ref))         \
     {                                                                         \
       VALUE_TEXT ("{ACAD_XDICTIONARY", 102);                                  \
       VALUE_HANDLE (obj->tio.object->xdicobjhandle, xdicobjhandle, code,      \
@@ -3397,6 +3398,7 @@ dwg_write_dxfb (Bit_Chain *restrict dat, Dwg_Data *restrict dwg)
     }
   // the r2007+ DIMSTYLE fields and their r2000-r2004 EED (GH #223)
   dwg_convert_DIMSTYLE_vars (dwg, dat->from_version, dat->version);
+  dwg_upgrade_VISUALSTYLE_props (dwg, dat->from_version, dat->version);
   // The text of a DXF before r2007 is in the codepage of the drawing, the
   // $DWGCODEPAGE: the strings are converted to it.
   dat->codepage = dwg->header.codepage;

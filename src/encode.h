@@ -109,6 +109,22 @@ void dwg_convert_GEODATA (Dwg_Object_GEODATA *restrict o,
 void dwg_convert_DIMSTYLE_vars (Dwg_Data *restrict dwg,
                                 const Dwg_Version_Type from_version,
                                 const Dwg_Version_Type version);
+/* The properties of a r2013+ VISUALSTYLE, in the order of the DWG and DXF */
+#define VISUALSTYLE_NUM_PROPS 58
+typedef struct _dwg_VISUALSTYLE_prop
+{
+  const char *name;
+  char type; // i integer, d double, c color, t text
+  short dxf;
+} Dwg_VISUALSTYLE_prop;
+extern const Dwg_VISUALSTYLE_prop dwg_VISUALSTYLE_props[VISUALSTYLE_NUM_PROPS];
+Dwg_Object *dwg_VISUALSTYLE_xrecord (Dwg_Data *restrict dwg,
+                                     const Dwg_Object *restrict obj);
+void dwg_VISUALSTYLE_defaults (Dwg_Object_VISUALSTYLE *restrict _obj,
+                               const int first);
+void dwg_upgrade_VISUALSTYLE_props (Dwg_Data *restrict dwg,
+                                    const Dwg_Version_Type from_version,
+                                    const Dwg_Version_Type version);
 /* encode_acds.c: the r2013+ AcDs section, with the SAB data of the ACIS
    entities. No section if dat->byte stays 0. */
 int encode_acds (Dwg_Data *restrict dwg, Bit_Chain *restrict dat);

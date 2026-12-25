@@ -3503,6 +3503,8 @@ dwg_encode (Dwg_Data *restrict dwg, Bit_Chain *restrict dat)
   // the r2007+ DIMSTYLE fields and their r2000-r2004 EED (GH #223)
   dwg_convert_DIMSTYLE_vars (dwg, dwg->header.from_version,
                              dwg->header.version);
+  dwg_upgrade_VISUALSTYLE_props (dwg, dwg->header.from_version,
+                                 dwg->header.version);
   // r2000 has no MATERIAL fields, only EED. Add the APPIDs and EEDs before
   // the tables are written.
   if (dwg_supports_eed (dwg) && dwg->header.version <= R_2000

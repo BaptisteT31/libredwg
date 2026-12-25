@@ -37732,67 +37732,7 @@ dwg_add_VISUALSTYLE (Dwg_Data *restrict dwg, const char *restrict name,
     visualstyle_color (&_obj->edge_silhouette_color, 7, 0xc3, 7);
     _obj->edge_silhouette_width = 5;
     _obj->display_settings = 13;
-    // r2010+: all properties are set
-    _obj->face_lighting_model_int = 1;
-    _obj->face_lighting_quality_int = 1;
-    _obj->face_color_mode_int = 1;
-    _obj->face_modifier_int = 1;
-    _obj->face_opacity_int = 1;
-    _obj->face_specular_int = 1;
-    _obj->face_mono_color_int = 1;
-    _obj->edge_model_int = 1;
-    _obj->edge_style_int = 1;
-    _obj->edge_intersection_color_int = 1;
-    _obj->edge_obscured_color_int = 1;
-    _obj->edge_obscured_ltype_int = 1;
-    _obj->edge_intersection_ltype_int = 1;
-    _obj->edge_crease_angle_int = 1;
-    _obj->edge_modifier_int = 1;
-    _obj->edge_color_int = 1;
-    _obj->edge_opacity_int = 1;
-    _obj->edge_width_int = 1;
-    _obj->edge_overhang_int = 1;
-    _obj->edge_jitter_int = 1;
-    _obj->edge_silhouette_color_int = 1;
-    _obj->edge_silhouette_width_int = 1;
-    _obj->edge_halo_gap_int = 1;
-    _obj->edge_isolines_int = 1;
-    _obj->edge_do_hide_precision_int = 1;
-    _obj->display_settings_int = 1;
-    _obj->display_brightness_int = 1;
-    _obj->display_shadow_type_int = 1;
-    // r2013+ properties
-    _obj->num_props = 58;
-    _obj->b_prop1d = 1;
-    _obj->b_prop1e = 1;
-    _obj->bl_prop25 = 50;
-    _obj->bd_prop27 = 1.0;
-    visualstyle_color (&_obj->c_prop29, 0, 0xc2, 0);
-    _obj->bl_prop2a = 50;
-    _obj->bl_prop2b = 3;
-    visualstyle_color (&_obj->c_prop2c, 5, 0xc2, 0xff);
-    _obj->bl_prop2e = 50;
-    _obj->bl_prop2f = 50;
-    _obj->bl_prop30 = 50;
-    _obj->bl_prop32 = 50;
-    visualstyle_color (&_obj->c_prop33, 0, 0xc0, 0);
-    _obj->bd_prop34 = 1.0;
-    _obj->edge_wiggle = 2;
-    // only r2010+, as in the spec and free
-    if (dwg->header.from_version >= R_2010b)
-      _obj->strokes = dwg_add_u8_input (dwg, "strokes_ogs.tif");
-    _obj->bd_prop38 = 1.0;
-    _obj->bd_prop39 = 1.0;
-    _obj->b_prop1c_int = _obj->b_prop1d_int = _obj->b_prop1e_int = 1;
-    _obj->b_prop1f_int = _obj->b_prop20_int = _obj->b_prop21_int = 1;
-    _obj->b_prop22_int = _obj->b_prop23_int = _obj->b_prop24_int = 1;
-    _obj->bl_prop25_int = _obj->bd_prop26_int = _obj->bd_prop27_int = 1;
-    _obj->bl_prop28_int = _obj->c_prop29_int = _obj->bl_prop2a_int = 1;
-    _obj->bl_prop2b_int = _obj->c_prop2c_int = _obj->b_prop2d_int = 1;
-    _obj->bl_prop2e_int = _obj->bl_prop2f_int = _obj->bl_prop30_int = 1;
-    _obj->b_prop31_int = _obj->bl_prop32_int = _obj->edge_wiggle_int = 1;
-    _obj->strokes_int = _obj->b_prop37_int = _obj->bd_prop38_int = 1;
-    _obj->bd_prop39_int = 1;
+    dwg_VISUALSTYLE_defaults (_obj, 0); // r2010+
     return _obj;
   }
 }

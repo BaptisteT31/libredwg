@@ -1019,7 +1019,8 @@ dxf_print_rd (Bit_Chain *dat, BITCODE_RD value, int dxf)
 
 #define _XDICOBJHANDLE(code)                                                  \
   if (dat->version >= R_13b1 && obj->tio.object->xdicobjhandle                \
-      && obj->tio.object->xdicobjhandle->absolute_ref)                        \
+      && obj->tio.object->xdicobjhandle->absolute_ref                         \
+      && !dxf_skipped (obj->tio.object->xdicobjhandle->absolute_ref))         \
     {                                                                         \
       fprintf (dat->fh, "102\r\n{ACAD_XDICTIONARY\r\n");                      \
       VALUE_HANDLE (obj->tio.object->xdicobjhandle, xdicobjhandle, code,      \
@@ -4693,17 +4694,41 @@ dxf_skip_free (void)
   dxf_num_skip = 0;
 }
 
+/* The r2013+ properties are written with the VISUALSTYLE, see
+   dwg_upgrade_VISUALSTYLE_props. Skip the dictionary with their XRECORD,
+   unless it has other items. */
+static void
+dxf_skip_VISUALSTYLE_xrecord (Dwg_Data *restrict dwg,
+                              const Dwg_Object *restrict obj)
+{
+  const Dwg_Object *xrec = dwg_VISUALSTYLE_xrecord (dwg, obj);
+  const Dwg_Object *dict
+      = xrec ? dwg_resolve_handle (
+                   dwg, obj->tio.object->xdicobjhandle->absolute_ref)
+             : NULL;
+  if (!dict || dict->tio.object->tio.DICTIONARY->numitems != 1)
+    return;
+  dxf_skip_add (xrec->handle.value);
+  dxf_skip_add (dict->handle.value);
+}
+
 void
 dxf_upgrade_MLATT (Bit_Chain *restrict dat, Dwg_Data *restrict dwg)
 {
+  const bool mlatt = dat->version >= R_2018 && dat->from_version < R_2018
+                     && dat->from_version >= R_2000;
+  const bool visualstyle
+      = dat->version >= R_2013b && dat->from_version < R_2013b;
   dxf_skip_free ();
-  if (dat->version < R_2018 || dat->from_version >= R_2018
-      || dat->from_version < R_2000)
+  if (!mlatt && !visualstyle)
     return;
   for (BITCODE_BL i = 0; i < dwg->num_objects; i++)
     {
       Dwg_Object *obj = &dwg->object[i];
-      if (obj->supertype != DWG_SUPERTYPE_ENTITY || !obj->tio.entity)
+      if (visualstyle && obj->fixedtype == DWG_TYPE_VISUALSTYLE
+          && obj->tio.object)
+        dxf_skip_VISUALSTYLE_xrecord (dwg, obj);
+      if (!mlatt || obj->supertype != DWG_SUPERTYPE_ENTITY || !obj->tio.entity)
         continue;
       if (obj->fixedtype == DWG_TYPE_ATTRIB)
         dxf_upgrade_MLATT_ATTRIB (dwg, obj);
@@ -4964,6 +4989,7 @@ dwg_write_dxf (Bit_Chain *restrict dat, Dwg_Data *restrict dwg)
     }
   // the r2007+ DIMSTYLE fields and their r2000-r2004 EED (GH #223)
   dwg_convert_DIMSTYLE_vars (dwg, dat->from_version, dat->version);
+  dwg_upgrade_VISUALSTYLE_props (dwg, dat->from_version, dat->version);
   // The text of a DXF before r2007 is in the codepage of the drawing, the
   // $DWGCODEPAGE: the strings are converted to it.
   dat->codepage = dwg->header.codepage;

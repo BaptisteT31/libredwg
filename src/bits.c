@@ -4096,6 +4096,8 @@ bit_upconvert_CMC (Bit_Chain *dat, Dwg_Color *restrict color)
           else if (color->index == 0)
             color->method = 0xc1;
         }
+      if (color->method == 0xc2 && color->rgb >> 24 == 0xc2)
+        return; // has its rgb already
       color->rgb = color->method << 0x18;
       if (color->method == 0xc3) // ACI: the index is in the low byte, as ODA
         color->rgb |= (color->index & 0xff);

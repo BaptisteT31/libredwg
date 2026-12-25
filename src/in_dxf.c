@@ -16502,75 +16502,6 @@ add_AcDbDetailViewStyle (Dwg_Object *restrict obj, Bit_Chain *restrict dat)
   return NULL;
 }
 
-// The 58 properties of a VISUALSTYLE since r2013 are in the DXF in the order
-// of the DWG. Each is a DXF 90 (BL), 40 (BD), 62 (CMC), 290 (B) or 1 (T),
-// optionally followed by the 176 of its _int field.
-static const struct vs_prop
-{
-  const char *name;
-  char type; // i integer, d double, c color, t text
-  short dxf;
-} vs_props[] = {
-  { "face_lighting_model", 'i', 90 },
-  { "face_lighting_quality", 'i', 90 },
-  { "face_color_mode", 'i', 90 },
-  { "face_modifier", 'i', 90 },
-  { "face_opacity", 'd', 40 },
-  { "face_specular", 'd', 40 },
-  { "face_mono_color", 'c', 62 },
-  { "edge_model", 'i', 90 },
-  { "edge_style", 'i', 90 },
-  { "edge_intersection_color", 'c', 62 },
-  { "edge_obscured_color", 'c', 62 },
-  { "edge_obscured_ltype", 'i', 90 },
-  { "edge_intersection_ltype", 'i', 90 },
-  { "edge_crease_angle", 'd', 40 },
-  { "edge_modifier", 'i', 90 },
-  { "edge_color", 'c', 62 },
-  { "edge_opacity", 'd', 40 },
-  { "edge_width", 'i', 90 },
-  { "edge_overhang", 'i', 90 },
-  { "edge_jitter", 'i', 90 },
-  { "edge_silhouette_color", 'c', 62 },
-  { "edge_silhouette_width", 'i', 90 },
-  { "edge_halo_gap", 'i', 90 },
-  { "edge_isolines", 'i', 90 },
-  { "edge_do_hide_precision", 'i', 290 },
-  { "display_settings", 'i', 90 },
-  { "display_brightness", 'd', 40 },
-  { "display_shadow_type", 'i', 90 },
-  { "b_prop1c", 'i', 290 },
-  { "b_prop1d", 'i', 290 },
-  { "b_prop1e", 'i', 290 },
-  { "b_prop1f", 'i', 290 },
-  { "b_prop20", 'i', 290 },
-  { "b_prop21", 'i', 290 },
-  { "b_prop22", 'i', 290 },
-  { "b_prop23", 'i', 290 },
-  { "b_prop24", 'i', 290 },
-  { "bl_prop25", 'i', 90 },
-  { "bd_prop26", 'd', 40 },
-  { "bd_prop27", 'd', 40 },
-  { "bl_prop28", 'i', 90 },
-  { "c_prop29", 'c', 62 },
-  { "bl_prop2a", 'i', 90 },
-  { "bl_prop2b", 'i', 90 },
-  { "c_prop2c", 'c', 62 },
-  { "b_prop2d", 'i', 290 },
-  { "bl_prop2e", 'i', 90 },
-  { "bl_prop2f", 'i', 90 },
-  { "bl_prop30", 'i', 90 },
-  { "b_prop31", 'i', 290 },
-  { "bl_prop32", 'i', 90 },
-  { "c_prop33", 'c', 62 },
-  { "bd_prop34", 'd', 40 },
-  { "edge_wiggle", 'i', 90 },
-  { "strokes", 't', 1 },
-  { "b_prop37", 'i', 290 },
-  { "bd_prop38", 'd', 40 },
-  { "bd_prop39", 'd', 40 },
-};
-
 // The next pair, without the 999 comments between the properties.
 static Dxf_Pair *
 dxf_read_pair_nocomment (Bit_Chain *dat)
@@ -16590,14 +16521,14 @@ add_VISUALSTYLE_props (Dwg_Object *restrict obj, Bit_Chain *restrict dat,
 
   o->num_props = pair->value.i;
   LOG_TRACE ("%s.num_props = %u [BS 70]\n", obj->name, (unsigned)o->num_props);
-  if (o->num_props != 58)
+  if (o->num_props != VISUALSTYLE_NUM_PROPS)
     LOG_ERROR ("Invalid VISUALSTYLE.num_props %u != 58",
                (unsigned)o->num_props);
   dxf_free_pair (pair);
   pair = dxf_read_pair_nocomment (dat);
-  for (i = 0; pair && i < sizeof (vs_props) / sizeof (vs_props[0]); i++)
+  for (i = 0; pair && i < VISUALSTYLE_NUM_PROPS; i++)
     {
-      const struct vs_prop *p = &vs_props[i];
+      const Dwg_VISUALSTYLE_prop *p = &dwg_VISUALSTYLE_props[i];
       char intname[40];
       if (pair->code != p->dxf)
         {

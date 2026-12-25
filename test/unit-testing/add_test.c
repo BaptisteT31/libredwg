@@ -7559,6 +7559,50 @@ dxf_import_text (Dwg_Data *restrict dwg, const char *restrict dxf,
   return error;
 }
 
+/* GH #1753: a r2000 VISUALSTYLE written as r2013 gets the properties of its
+   XRECORD, else the defaults. Ignore invalid keys and values. */
+static int
+test_visualstyle_upgrade (void)
+{
+  const char *file = "add_visualstyle_2013.dwg";
+  Dwg_Data *dwg = dwg_new_Document (R_2000, 0, 0);
+  Dwg_Object_VISUALSTYLE *_obj = dwg_add_VISUALSTYLE (dwg, "Custom", 10);
+  Dwg_Object_DICTIONARY *dict = dwg_add_DICTIONARY (dwg, NULL, "XDIC", 0);
+  Dwg_Object_XRECORD *xrec = dwg_add_XRECORD (dict, "ACAD_XREC_ROUNDTRIP");
+  int error;
+
+  failed = 0;
+  _obj->num_props = 0; // as read from a r2000 DWG
+#  define KEY(s) dwg_add_XRECORD_string (xrec, 102, sizeof (s), s)
+  KEY ("RTVSPost2010Prop37");
+  dwg_add_XRECORD_int32 (xrec, 90, 7);
+  KEY ("RTVSPost2010Prop41ColorIndex");
+  dwg_add_XRECORD_int32 (xrec, 90, 3);
+  KEY ("RTVSPost2010Prop42"); // of the wrong type
+  dwg_add_XRECORD_int16 (xrec, 70, 1);
+  KEY ("RTVSPost2010Prop580"); // out of bounds
+  dwg_add_XRECORD_int32 (xrec, 90, 1);
+  KEY ("RTVSPost2010Prop46"); // without value
+#  undef KEY
+  dwg_obj_generic_to_object (_obj, &error)->tio.object->xdicobjhandle
+      = dwg_add_handleref (
+          dwg, 3, dwg_obj_generic_to_object (dict, &error)->handle.value,
+          NULL);
+  dwg->header.version = R_2013;
+  unlink (file);
+  if (dwg_write_file (file, dwg) < DWG_ERR_CRITICAL && _obj->num_props == 58
+      && _obj->bl_prop25 == 7 && _obj->c_prop29.rgb == 0xc3000003
+      && _obj->bl_prop2a == 50 && _obj->bl_prop2e == 50
+      && bit_eq_T (_obj->strokes, "strokes_ogs.tif"))
+    ok ("visualstyle_upgrade");
+  else
+    fail ("visualstyle_upgrade");
+  unlink (file);
+  dwg_free (dwg);
+  free (dwg);
+  return numfailed ();
+}
+
 /* A 999 comment between the properties of a r2013 VISUALSTYLE is skipped,
    not an unexpected DXF code which drops the whole object. */
 static int
@@ -11488,6 +11532,7 @@ main (int argc, char *argv[])
   error += test_dxf_truncated_pairs ();
   error += test_dxf_xdata_point_type ();
   error += test_xrecord_xdata_array ();
+  error += test_visualstyle_upgrade ();
   error += test_dxf_counts_vs_input ();
   error += test_dxf_ole2frame_empty ();
   error += test_dxf_dictionary_no_name ();

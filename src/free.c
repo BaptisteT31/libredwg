@@ -1219,6 +1219,10 @@ dwg_free_object (Dwg_Object *obj)
     free_TABLESTYLE_upconverted (obj);
   if (obj->fixedtype == DWG_TYPE_TABLE && dwg->header.from_version >= R_2010b)
     free_TABLE_r2010 (obj);
+  // the spec knows it since r2013 only
+  if (obj->fixedtype == DWG_TYPE_VISUALSTYLE
+      && obj->tio.object->tio.VISUALSTYLE)
+    FREE_IF (obj->tio.object->tio.VISUALSTYLE->strokes);
   // The struct was allocated by the fixedtype. An imported type may differ:
   // preR13 types, or a wrong JSON type. A fixed type of a variable class
   // is freed by the default.

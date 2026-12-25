@@ -691,6 +691,31 @@ if [ -x "./dwg2dxf${EXEEXT}" ]; then
         i=$((i+1))
         echo "got=$got" >"$log"
     fi
+    # the r2013+ properties of an older drawing are in an XRECORD, compare them
+    # with the DXF of AutoCAD
+    vstyle_props() {
+        LC_ALL=C awk '{ code = $0 + 0; getline; sub(/\r$/, ""); sub(/^ +/, "") }
+            code == 0 { v = ($0 == "VISUALSTYLE"); n = 0 }
+            v && code == 2 { name = $0 }
+            v && code == 176 { n++ }
+            v && n >= 28 && code < 1000 {
+                print name, n, code, code == 40 ? $0 + 0 : $0 }' "$1" | sort
+    }
+    expect="$(vstyle_props "$DATADIR/example_2018.dxf")"
+    for v in 2000 2007 2010; do
+        $TESTPROG "./dwg2dxf${EXEEXT}" -y -v0 --as r2018 -o visualstyle_2018.dxf \
+            "$DATADIR/example_$v.dwg" 2>/dev/null >/dev/null
+        if [ "$(vstyle_props visualstyle_2018.dxf)" = "$expect" ] \
+           && ! grep -q RTVSP visualstyle_2018.dxf
+        then
+            echo example_$v.dwg visualstyle --as r2018 ok
+        else
+            echo example_$v.dwg visualstyle --as r2018 fail
+            i=$((i+1))
+            echo "example_$v.dwg" >>"$log"
+        fi
+        rm -f ./visualstyle_2018.dxf
+    done
 fi
 
 # GH #223: the r2007+ DIMSTYLE fields of a r2018 drawing as ACAD_DSTYLE_* EED
