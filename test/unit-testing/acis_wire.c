@@ -243,7 +243,7 @@ plate_sat (double w, double h, unsigned n, const double *x, double r)
   l = (size_t)snprintf (
       s, size,
       "400 %u 1 0 \n"
-      "8 LibreDWG 19 ASM 223.0.1.1930 NT 24 Sun Dec 13 10:00:00 2026 \n"
+      "8 LibreDWA 19 ASM 223.0.1.1930 NT 24 Sun Dec 13 10:00:00 2026 \n"
       "1 9.999999999999999547e-07 1.000000000000000036e-10\n"
       "body $-1 $1 $-1 $-1 #\nlump $-1 $-1 $2 $0 #\n"
       "shell $-1 $-1 $-1 $3 $-1 $1 #\n"

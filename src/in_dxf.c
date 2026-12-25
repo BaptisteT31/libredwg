@@ -3866,7 +3866,6 @@ add_3DSOLID_encr (Dwg_Object *restrict obj, Bit_Chain *restrict dat,
       if (pair->code == 1)
         {
           strcat ((char *)o->encr_sat_data[0], "\n");
-          // For the replacement of "^ " with "^" see below
           i++;
         }
 
@@ -3884,13 +3883,8 @@ add_3DSOLID_encr (Dwg_Object *restrict obj, Bit_Chain *restrict dat,
         return NULL;
       for (i = 0; i < total; i++)
         {
-          if (o->encr_sat_data[0][i] == '^' && i + 1 < total
-              && o->encr_sat_data[0][i + 1] == ' ')
-            {
-              o->acis_data[idx++] = 'A';
-              i++;
-            }
-          else if (o->encr_sat_data[0][i] <= 32)
+          // the reader converted the "^ " of an A already
+          if (o->encr_sat_data[0][i] <= 32)
             o->acis_data[idx++] = o->encr_sat_data[0][i];
           else
             o->acis_data[idx++] = 159 - o->encr_sat_data[0][i];
