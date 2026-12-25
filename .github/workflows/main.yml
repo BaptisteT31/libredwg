@@ -27,7 +27,7 @@ jobs:
     # three vertical plugins every build has about twice the work.
     timeout-minutes: ${{ contains(matrix.CONFIGURE_ARGS, '--enable-release') && 180 || 100 }}
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         CONFIGURE_ARGS:
           - CFLAGS="-O1 -fno-omit-frame-pointer -fsanitize=address -fno-var-tracking" --disable-bindings --disable-docs
